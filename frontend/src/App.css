@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+*{
+  scroll-behavior: smooth;
+}
+
+html, body {
+  @apply overflow-x-hidden;
+}
+
+
+@font-face {
+  font-family: "Samarkan";
+  src: url("/fonts/samarkan/samarkan.TTF") format("truetype");
+}
+
+@font-face {
+  font-family: "Subheading";
+  src: url("/fonts/subheading/subheading.ttf") format("truetype");
+}
+
+.samarkan{
+  font-family: "Samarkan", sans-serif;
+}
+
+p{
+  font-family: "Samarkan", sans-serif;
+}
+
+.heading{
+  font-size: 20vmin;
+}
+
+.subheading{
+  font-family: "Subheading", sans-serif;
+}
