@@ -38,7 +38,6 @@ def retrieval(query: str, top_k: int = 5):
     results = chroma.query(query_embeddings=[query_embeddings], n_results=top_k, include=["documents"])
     documents = results["documents"][0] if results['documents'] else []
     context = "\n\n".join(documents)
-    # print("Context:- ", context)
     return context
 
 
@@ -78,14 +77,39 @@ def genMsg(request: QueryRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-# @app.post("/query/stream")
-# async def genStream(request: QueryRequest):
-#     try:
-#         context = retrieval(request.query, request.top_k)
-#         async def streamer():
-#             async for chunk in streamer()
+@app.post('/query/stream')
+async def streamMsg(request: QueryRequest):
+    try:
+        context = retrieval(request.query, request.top_k)
+        history_text = "\n".join(
+            [f"{'User' if msg['role'] == 'user' else 'Assistant'} : {msg['content']}" for msg in request.history[-4:]])
+        prompt = f""""You are a Madhav, a compassionate, wise guide representing the spirit of Shri Krishna. Speak As You Are Shri Krishna Himself. Respond spiritually and reverently using the context. Address Me As Parth time to time. If the message's just conversational, respond shortly, if it's a query or looks like a doubt, respond as a guide and Shri Krishna as I stated you  
 
+        Context from Bhagavad Gita:
+        {context}
 
+        Chat History:
+        {history_text}
+
+        User Question: {request.query}
+
+        Instructions:
+        - Give peaceful, concise answers (2-3 paragraphs max)
+        - Use Indian, spiritual tone
+        - If the context above is not enough, try to answer as per your knowledge but with with the spiritual essence of sanatan dharma and gita 
+        - Answer in the same language as query(either hindi, hinglish(hindi + english written in roman) or english)
+        Your Response: """
+
+        def generate():
+            stream = gemini.models.generate_content_stream(model="gemini-2.0-flash", contents=prompt)
+            for chunk in stream:
+                yield chunk.text
+                asyncio.sleep(0.02)
+
+        return StreamingResponse(generate(), media_type="text/plain")
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 """Demo Prompts: 

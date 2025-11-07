@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 
+const backendUrl = 'http://localhost:8000';
+
 const Chat = () => {
   const [messages, setMessages] = useState([
     {
@@ -23,9 +25,52 @@ const Chat = () => {
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = async () => {
-    if (!inputText.trim()) return;
+  // const handleSend = async () => {
+  //   if (!inputText.trim()) return;
 
+    // const userMessage = {
+    //   id: messages.length + 1,
+    //   role: 'user',
+    //   content: inputText,
+    //   timestamp: new Date(),
+    // };
+
+    // setMessages([...messages, userMessage]);
+    // setInputText('');
+    // setIsTyping(true);
+
+  //   try{
+
+  //     const res = await axios.post(`${backendUrl}/query`, {query: userMessage.content, history: messages.slice(-4)});
+
+  //     // Simulate AI response
+      
+  //     const aiMessage = {
+  //       id: messages.length + 2,
+  //       role: 'assistant',
+  //       content: res.data.response,
+  //       timestamp: new Date(),
+  //       // sources: [1, 2, 3]
+  //     };
+  //     setMessages(prev => [...prev, aiMessage]);
+  //     setIsTyping(false);
+  //   } catch(err){
+  //     console.error('Error fetching AI response:', err);
+  //     const aiMessage = {
+  //       id: messages.length + 2,
+  //       role: 'assistant',
+  //       content: "Server Error",
+  //       timestamp: new Date(),
+  //       // sources: [1, 2, 3]
+  //     };
+  //     setMessages(prev => [...prev, aiMessage]);
+  //     setIsTyping(false);
+  //   }
+
+  // };
+
+  const handleSend = async () => {
+    if(!inputText.trim()) return ;
     const userMessage = {
       id: messages.length + 1,
       role: 'user',
@@ -37,35 +82,68 @@ const Chat = () => {
     setInputText('');
     setIsTyping(true);
 
+    const aiMessage = {
+      id: messages.length + 2,
+      role: 'assistant',
+      content: "",
+      timestamp: new Date()
+    }
+    setMessages(prev => [...prev, aiMessage]);
+
     try{
+      const res = await fetch(`${backendUrl}/query/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          query: userMessage.content,
+          history: messages.slice(-4)
+        })
+      });
+      if(!res.ok){
+        throw new Error("Network Response Wasn't Ok");
+      }
+      if(!res.body){
+        throw new Error("ReadableStream Not Supported");
+      }
 
-      const res = await axios.post('http://localhost:8000/query', {query: userMessage.content, history: messages.slice(-4)});
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let partialText = "";
 
-      // Simulate AI response
-      
-      const aiMessage = {
-        id: messages.length + 2,
-        role: 'assistant',
-        content: res.data.response,
-        timestamp: new Date(),
-        // sources: [1, 2, 3]
-      };
-      setMessages(prev => [...prev, aiMessage]);
-      setIsTyping(false);
+      while(true){
+        const {done, value} = await reader.read();
+        if(done){
+          break;
+        }
+
+        partialText += decoder.decode(value, {stream: true});
+
+        setMessages((prev) => {
+          const updated = [...prev];
+          const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
+          if(idx !== -1){
+            updated[idx].content = partialText;
+            return updated
+          }
+        })
+      }
     } catch(err){
-      console.error('Error fetching AI response:', err);
-      const aiMessage = {
-        id: messages.length + 2,
-        role: 'assistant',
-        content: "Server Error",
+      console.error("Error fetcing respoonse:", err);
+      setMessages((prev) => [
+      ...prev,
+      {
+        id: messages.length + 3,
+        role: "assistant",
+        content: "⚠️ Server Error: Madhav could not respond right now.",
         timestamp: new Date(),
-        // sources: [1, 2, 3]
-      };
-      setMessages(prev => [...prev, aiMessage]);
+      },
+    ]);
+    } finally{
       setIsTyping(false);
     }
-
-  };
+  }
 
   const handleKeyPress = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -77,7 +155,7 @@ const Chat = () => {
   return (
     <div className="min-h-screen bg-[#0a0c29] p-4 font-sans">
       {/* Cosmic Background Pattern with Stars */}
-      <style jsx>{`
+      <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Inter:wght@300;400;500;600&display=swap');
         
         .cosmic-bg {
@@ -283,19 +361,6 @@ const Chat = () => {
                         {message.content}
                       </p>
 
-                      {/* Sources/Citations */}
-                      {/* {message.sources && message.sources.length > 0 && (
-                        <div className="flex gap-2 mt-3 pt-3 border-t border-amber-500/20">
-                          {message.sources.map((source, idx) => (
-                            <button
-                              key={idx}
-                              className="text-xs px-2 py-1 bg-amber-500/20 hover:bg-amber-500/30 rounded-full text-amber-300 transition-all duration-200 flex items-center gap-1 border border-amber-500/30"
-                            >
-                              🪷 <span>{source}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )} */}
                     </div>
                   </div>
 
