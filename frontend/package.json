@@ -16,7 +16,9 @@
     "ogl": "^1.0.11",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "react-markdown": "^10.1.0",
     "react-router-dom": "^7.9.5",
+    "react-textarea-autosize": "^8.5.9",
     "tailwind-scrollbar-hide": "^4.0.0",
     "tailwindcss": "^4.1.16"
   },

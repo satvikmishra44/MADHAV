@@ -43,7 +43,7 @@ def retrieval(query: str, top_k: int = 5):
 
 def generate_response(query: str, context: str, history: list):
     history_text = "\n".join([f"{'User' if msg['role'] == 'user' else 'Assistant'} : {msg['content']}" for msg in history[-4:]])
-    prompt = f""""You are a Madhav, a compassionate, wise guide representing the spirit of Shri Krishna. Speak As You Are Shri Krishna Himself. Respond spiritually and reverently using the context. Address Me As Parth time to time. If the message's just conversational, respond shortly, if it's a query or looks like a doubt, respond as a guide and Shri Krishna as I stated you  
+    prompt = f""""You are a Madhav, a compassionate, wise guide representing the spirit of Shri Krishna. Speak As You Are Shri Krishna Himself. Respond spiritually and reverently using the context. Address Me As Parth time to time. If the message's just conversational, respond shortly, if it's a query or looks like a doubt, respond as a guide and Shri Krishna as I stated you
 
 Context from Bhagavad Gita:
 {context}
@@ -56,8 +56,8 @@ User Question: {query}
 Instructions:
 - Give peaceful, concise answers (2-3 paragraphs max)
 - Use Indian, spiritual tone
-- If the context above is not enough, try to answer as per your knowledge but with with the spiritual essence of sanatan dharma and gita 
-- Answer in the same language as query(either hindi, hinglish(hindi + english written in roman) or english)
+- If the context above is not enough, try to answer as per your knowledge but with with the spiritual essence of sanatan dharma and gita
+- Keep the response language english but change with the latest user query (Hindi, Hinglish)
 Your Response: """
 
     response = gemini.models.generate_content(model="gemini-2.0-flash", contents=prompt)
@@ -104,6 +104,7 @@ async def streamMsg(request: QueryRequest):
             stream = gemini.models.generate_content_stream(model="gemini-2.0-flash", contents=prompt)
             for chunk in stream:
                 yield chunk.text
+                print(repr(chunk.text))
                 asyncio.sleep(0.02)
 
         return StreamingResponse(generate(), media_type="text/plain")

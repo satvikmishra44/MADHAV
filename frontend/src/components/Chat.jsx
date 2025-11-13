@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import axios from 'axios';
+import ReactMarkdown from 'react-markdown';
+import TextareaAutosize from 'react-textarea-autosize';
 
 const backendUrl = 'http://localhost:8000';
 
@@ -24,50 +25,6 @@ const Chat = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
-
-  // const handleSend = async () => {
-  //   if (!inputText.trim()) return;
-
-    // const userMessage = {
-    //   id: messages.length + 1,
-    //   role: 'user',
-    //   content: inputText,
-    //   timestamp: new Date(),
-    // };
-
-    // setMessages([...messages, userMessage]);
-    // setInputText('');
-    // setIsTyping(true);
-
-  //   try{
-
-  //     const res = await axios.post(`${backendUrl}/query`, {query: userMessage.content, history: messages.slice(-4)});
-
-  //     // Simulate AI response
-      
-  //     const aiMessage = {
-  //       id: messages.length + 2,
-  //       role: 'assistant',
-  //       content: res.data.response,
-  //       timestamp: new Date(),
-  //       // sources: [1, 2, 3]
-  //     };
-  //     setMessages(prev => [...prev, aiMessage]);
-  //     setIsTyping(false);
-  //   } catch(err){
-  //     console.error('Error fetching AI response:', err);
-  //     const aiMessage = {
-  //       id: messages.length + 2,
-  //       role: 'assistant',
-  //       content: "Server Error",
-  //       timestamp: new Date(),
-  //       // sources: [1, 2, 3]
-  //     };
-  //     setMessages(prev => [...prev, aiMessage]);
-  //     setIsTyping(false);
-  //   }
-
-  // };
 
   const handleSend = async () => {
     if(!inputText.trim()) return ;
@@ -98,7 +55,7 @@ const Chat = () => {
         },
         body: JSON.stringify({
           query: userMessage.content,
-          history: messages.slice(-4)
+          history: messages.slice(1).slice(-4)
         })
       });
       if(!res.ok){
@@ -130,20 +87,76 @@ const Chat = () => {
         })
       }
     } catch(err){
-      console.error("Error fetcing respoonse:", err);
-      setMessages((prev) => [
-      ...prev,
-      {
-        id: messages.length + 3,
-        role: "assistant",
-        content: "⚠️ Server Error: Madhav could not respond right now.",
-        timestamp: new Date(),
-      },
-    ]);
+        console.error("Error fetching response:", err);
+        setMessages((prev) => {
+          const updated = [...prev];
+          const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
+          if (idx !== -1) {
+            updated[idx] = {
+              ...updated[idx],
+              content: "Server Error: Madhav could not respond right now.",
+              error: true,
+            };
+          }
+          return updated;
+      });
     } finally{
       setIsTyping(false);
     }
   }
+
+
+  const handleRetry = async (failedMsgId) => {
+    const failedMsgIndex = messages.findIndex((msg) => msg.id === failedMsgId);
+    if (failedMsgIndex === -1) return;
+    const lastUserMsg = [...messages].reverse().find((msg) => msg.role === 'user');
+    if (!lastUserMsg) return;
+
+    setIsTyping(true);
+
+    try {
+      const res = await fetch(`${backendUrl}/query/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: lastUserMsg.content,
+          history: messages.slice(1).filter((msg) => msg.id < failedMsgId).slice(-4),
+        }),
+      });
+
+      if (!res.ok) throw new Error('Network response was not ok');
+      if (!res.body) throw new Error('ReadableStream not supported');
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let partialText = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        partialText += decoder.decode(value, { stream: true });
+
+        setMessages((prev) => {
+          const updated = [...prev];
+          const idx = updated.findIndex((m) => m.id === failedMsgId);
+          if (idx !== -1) {
+            updated[idx] = {
+              ...updated[idx],
+              content: partialText,
+              error: false,
+            };
+          }
+          return updated;
+        });
+      }
+    } catch (err) {
+      console.error('Retry failed:', err);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
 
   const handleKeyPress = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -293,9 +306,7 @@ const Chat = () => {
         }
       `}</style>
 
-      {/* Main Container */}
       <div className="max-w-4xl mx-auto h-[95vh] flex flex-col cosmic-bg">
-        {/* Header */}
         <div className="text-center py-6 mb-4">
           <h1 
             className="text-4xl font-bold mb-2 bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 bg-clip-text text-transparent golden-text-glow samarkan"
@@ -321,11 +332,19 @@ const Chat = () => {
                 }`}
               >
                 {/* Avatar */}
+
                 {message.role === 'assistant' && (
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center text-white text-xl shadow-lg shadow-amber-500/50">
-                    <img src="/madhav.png" alt="" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-white text-xl shadow-lg shadow-amber-500/50">
+                    {isTyping && message.id === messages[messages.length - 1].id ? (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center chakra-spin">
+                        <img src="/chakra.png" alt="chakra" className="w-7 h-7" />
+                      </div>
+                    ) : (
+                      <img src="/madhav.png" alt="madhav" />
+                    )}
                   </div>
                 )}
+
                 
                 {message.role === 'user' && (
                   <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-indigo-600 to-purple-600 flex items-center justify-center text-white text-lg shadow-lg shadow-indigo-500/50">
@@ -355,16 +374,43 @@ const Chat = () => {
                       </div>
                     )}
 
-                    {/* Content */}
                     <div className="relative z-10">
-                      <p className="text-gray-100 leading-relaxed" style={{ fontFamily: "'Inter', sans-serif" }}>
-                        {message.content}
-                      </p>
-
+                      <ReactMarkdown
+                        components={{
+                          p: ({node, ...props}) => (
+                            <p
+                              {...props}
+                              className="text-gray-100 leading-relaxed whitespace-pre-wrap"
+                              style={{ fontFamily: "'Inter', sans-serif" }}
+                            />
+                          ),
+                          strong: ({node, ...props}) => (
+                            <strong className="font-semibold text-gray-100" {...props} />
+                          ),
+                          em: ({node, ...props}) => (
+                            <em className="italic text-gray-100" {...props} />
+                          )
+                        }}
+                      >
+                        {
+                          message.content.replace(/\\n/g, '\n')
+                        }
+                      </ReactMarkdown>
+                      {message.error && (
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            onClick={() => handleRetry(message.id)}
+                            className="px-3 py-1 text-xs bg-gradient-to-r from-amber-500/30 to-yellow-500/30 
+                                      hover:from-amber-500/50 hover:to-yellow-500/50 
+                                      text-amber-200 rounded-full border border-amber-400/30 
+                                      transition-all duration-200 hover:shadow-md hover:shadow-amber-500/20"
+                          >
+                            🔄 Retry
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
-
-                  {/* Timestamp */}
                   <div className={`text-xs text-amber-400/60 mt-1 px-2 ${message.role === 'user' ? 'text-right' : 'text-left'}`}>
                     {message.timestamp.toLocaleTimeString('en-IN', { 
                       hour: '2-digit', 
@@ -375,22 +421,6 @@ const Chat = () => {
               </div>
             ))}
 
-            {/* Typing Indicator */}
-            {isTyping && (
-              <div className="flex gap-4 message-fade-in">
-                <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center text-white text-xl shadow-lg shadow-amber-500/50 chakra-spin">
-                  <img src="/chakra.png" alt="" />
-                </div>
-                <div className="message-bubble-assistant p-5 rounded-2xl rounded-tl-sm shadow-md max-w-[75%] shadow-amber-500/10">
-                  <div className="flex gap-2">
-                    <div className="w-2 h-2 bg-amber-400 rounded-full animate-bounce shadow-amber-400/50" style={{ animationDelay: '0ms' }}></div>
-                    <div className="w-2 h-2 bg-yellow-400 rounded-full animate-bounce shadow-yellow-400/50" style={{ animationDelay: '150ms' }}></div>
-                    <div className="w-2 h-2 bg-amber-400 rounded-full animate-bounce shadow-amber-400/50" style={{ animationDelay: '300ms' }}></div>
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div ref={messagesEndRef} />
           </div>
 
@@ -398,17 +428,16 @@ const Chat = () => {
           <div className="p-4 bg-gradient-to-t from-[#0a0c29]/90 to-transparent backdrop-blur-sm border-t border-amber-500/10">
             <div className="sacred-border divine-glow">
               <div className="bg-[#151933] rounded-[22px] flex items-end gap-3 p-3">
-                {/* Text Input */}
-                <textarea
+                <TextareaAutosize
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyPress={handleKeyPress}
                   placeholder="Apni Duvidha Likhe..."
-                  rows="1"
-                  className="flex-1 bg-transparent outline-none resize-none text-gray-100 placeholder-amber-400/50 px-3 py-2 max-h-32"
+                  minRows={1}
+                  maxRows={5}
+                  className="flex-1 bg-transparent outline-none resize-none text-gray-100 placeholder-amber-400/50 px-3 py-2 overflow-y-auto"
                   style={{ fontFamily: "'Inter', sans-serif" }}
                 />
-
                 {/* Send Button */}
                 <button
                   onClick={handleSend}
@@ -422,7 +451,7 @@ const Chat = () => {
 
             {/* Quick Prompts */}
             <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
-              {['Seek Guidance', 'Explore Wisdom', 'Find Peace', 'Daily Mantra'].map((prompt, idx) => (
+              {['Please Guide me to', 'How To Get Rid Of Guilt', 'How To Find Peace', 'What is Yog and Kshem'].map((prompt, idx) => (
                 <button
                   key={idx}
                   onClick={() => setInputText(prompt)}
