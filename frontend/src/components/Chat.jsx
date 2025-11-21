@@ -374,13 +374,14 @@ const Chat = () => {
                       </div>
                     )}
 
-                    <div className="relative z-10 text-white">
+                    <div className="relative z-10">
                       <ReactMarkdown
                         components={{
                           p: ({node, ...props}) => (
                             <p
                               {...props}
-                              className="text-white leading-relaxed whitespace-pre-wrap font-inter"
+                              className="text-gray-100 leading-relaxed whitespace-pre-wrap"
+                              style={{ fontFamily: "'Inter', sans-serif" }}
                             />
                           ),
                           strong: ({node, ...props}) => (
