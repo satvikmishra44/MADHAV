@@ -41,7 +41,7 @@ function Landing() {
         <div
           className={`${
             isFixed ? 'fixed' : 'absolute'
-          } bottom-0 w-full bg-gradient-to-t from-[#0a0c29]/80 via-[#0a0c29]/40 to-transparent py-10 z-20 flex flex-col items-center text-center pointer-events-none transition-all duration-500`}
+          } bottom-0 w-full bg-linear-to-t from-[#0a0c29]/80 via-[#0a0c29]/40 to-transparent py-10 z-20 flex flex-col items-center text-center pointer-events-none transition-all duration-500`}
           style={{
             top: isFixed ? 'auto' : '100vh',
             opacity: opacity,
@@ -75,7 +75,7 @@ function Landing() {
           <br />
           <button 
             onClick={() => navigate('/chat')} 
-            className="inline-block cursor-pointer items-center justify-center rounded-xl border-[1.58px] border-zinc-600 bg-zinc-950 px-5 py-3 font-medium text-slate-200 shadow-md transition-all duration-300 hover:[transform:translateY(-.335rem)] hover:shadow-xl mt-6"
+            className="inline-block cursor-pointer items-center justify-center rounded-xl border-[1.58px] border-zinc-600 bg-zinc-950 px-5 py-3 font-medium text-slate-200 shadow-md transition-all duration-300 hover:transform:translateY(-.335rem) hover:shadow-xl mt-6"
           >
             Talk To Madhav
           </button>

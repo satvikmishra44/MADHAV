@@ -58,6 +58,7 @@ Instructions:
 - Use Indian, spiritual tone
 - If the context above is not enough, try to answer as per your knowledge but with with the spiritual essence of sanatan dharma and gita
 - Keep the response language english but change with the latest user query (Hindi, Hinglish)
+- Always Write The Shlokas In Devnagari
 Your Response: """
 
     response = gemini.models.generate_content(model="gemini-2.0-flash", contents=prompt)
