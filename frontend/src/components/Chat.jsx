@@ -166,309 +166,252 @@ const Chat = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0c29] p-4 font-sans">
-      {/* Cosmic Background Pattern with Stars */}
+    <div className="min-h-screen bg-[#02040f] p-4 md:p-6 font-sans relative overflow-hidden flex justify-center items-center">
+      {/* Calming Divine Animations & Styles */}
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Inter:wght@300;400;500;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Outfit:wght@300;400;500&display=swap');
         
-        .cosmic-bg {
-          background-image: 
-            radial-gradient(2px 2px at 20% 30%, rgba(218, 165, 32, 0.3), transparent),
-            radial-gradient(2px 2px at 60% 70%, rgba(255, 215, 0, 0.2), transparent),
-            radial-gradient(1px 1px at 50% 50%, rgba(218, 165, 32, 0.25), transparent),
-            radial-gradient(1px 1px at 80% 10%, rgba(255, 215, 0, 0.3), transparent),
-            radial-gradient(2px 2px at 90% 60%, rgba(218, 165, 32, 0.2), transparent),
-            radial-gradient(1px 1px at 33% 80%, rgba(255, 215, 0, 0.25), transparent),
-            radial-gradient(1px 1px at 15% 90%, rgba(218, 165, 32, 0.2), transparent);
-          background-size: 200% 200%;
-          animation: twinkle 8s ease-in-out infinite;
-        }
-        
-        @keyframes twinkle {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.7; }
-        }
-        
-        .mandala-overlay {
-          background-image: 
-            radial-gradient(circle at 50% 50%, transparent 40%, rgba(218, 165, 32, 0.05) 40%, rgba(218, 165, 32, 0.05) 41%, transparent 41%),
-            radial-gradient(circle at 50% 50%, transparent 20%, rgba(255, 215, 0, 0.03) 20%, rgba(255, 215, 0, 0.03) 22%, transparent 22%),
-            repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(218, 165, 32, 0.02) 15deg, transparent 30deg);
-          background-size: 600px 600px, 300px 300px, 150px 150px;
-          background-position: center;
-        }
-        
-        .lotus-divider {
-          position: relative;
-        }
-        
-        .lotus-divider::after {
-          content: '🪷';
+        /* Slow, meditative breathing background representing the cosmos */
+        .meditative-bg {
           position: absolute;
-          left: 50%;
-          top: 50%;
-          transform: translate(-50%, -50%);
-          font-size: 12px;
-          opacity: 0.4;
+          top: 0; left: 0; right: 0; bottom: 0;
+          background: 
+            radial-gradient(circle at 20% 30%, rgba(13, 148, 136, 0.08) 0%, transparent 50%), /* Peacock cyan hint */
+            radial-gradient(circle at 80% 70%, rgba(217, 119, 6, 0.08) 0%, transparent 50%),  /* Pitambar amber hint */
+            radial-gradient(circle at 50% 50%, rgba(30, 58, 138, 0.12) 0%, transparent 60%);  /* Vishnu blue */
+          animation: cosmicBreath 12s ease-in-out infinite alternate;
+          z-index: 0;
+          pointer-events: none;
         }
         
-        .message-fade-in {
-          animation: fadeInUp 0.5s ease-out;
+        @keyframes cosmicBreath {
+          0% { transform: scale(1); opacity: 0.8; }
+          100% { transform: scale(1.05); opacity: 1; }
         }
-        
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+
+        .chat-container-glass {
+          background: rgba(10, 15, 36, 0.5);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(251, 191, 36, 0.1);
+          box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
         }
-        
-        .chakra-spin {
-          animation: rotate 3s linear infinite;
-        }
-        
-        @keyframes rotate {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        
-        .tilak-dot {
-          width: 8px;
-          height: 8px;
-          background: linear-gradient(135deg, #FFD700 0%, #DAA520 100%);
-          border-radius: 50%;
-          display: inline-block;
-          margin: 0 2px;
-          box-shadow: 0 0 8px rgba(255, 215, 0, 0.5);
-        }
-        
-        .divine-glow {
-          box-shadow: 
-            0 4px 24px rgba(218, 165, 32, 0.4),
-            0 0 60px rgba(255, 215, 0, 0.2),
-            inset 0 1px 2px rgba(255, 215, 0, 0.1);
-        }
-        
-        .sacred-border {
-          background: linear-gradient(135deg, #DAA520 0%, #FFD700 50%, #DAA520 100%);
-          padding: 2px;
-          border-radius: 24px;
-        }
-        
+
         .message-bubble-assistant {
-          background: linear-gradient(135deg, #1a1f4d 0%, #252b5c 70%, #2a3066 100%);
-          border: 1px solid rgba(218, 165, 32, 0.2);
+          background: linear-gradient(145deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.8) 100%);
+          border: 1px solid rgba(251, 191, 36, 0.15);
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.05);
         }
         
         .message-bubble-user {
-          background: linear-gradient(135deg, #1e2347 0%, #272d57 100%);
-          border: 1px solid rgba(255, 215, 0, 0.15);
+          background: linear-gradient(145deg, rgba(13, 148, 136, 0.15) 0%, rgba(15, 23, 42, 0.6) 100%);
+          border: 1px solid rgba(20, 184, 166, 0.1);
         }
-        
+
+        .glowing-text {
+          text-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+        }
+
         .scrollbar-divine::-webkit-scrollbar {
-          width: 8px;
+          width: 5px;
         }
-        
         .scrollbar-divine::-webkit-scrollbar-track {
-          background: rgba(218, 165, 32, 0.1);
-          border-radius: 10px;
+          background: transparent;
         }
-        
         .scrollbar-divine::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #DAA520 0%, #FFD700 50%, #DAA520 100%);
+          background: rgba(251, 191, 36, 0.2);
           border-radius: 10px;
-          box-shadow: 0 0 10px rgba(218, 165, 32, 0.5);
         }
-        
         .scrollbar-divine::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(180deg, #FFD700 0%, #FFA500 50%, #FFD700 100%);
+          background: rgba(251, 191, 36, 0.4);
         }
-        
-        .golden-text-glow {
-          text-shadow: 0 0 20px rgba(218, 165, 32, 0.6);
+
+        /* Subtle floating animation for avatars */
+        .avatar-float {
+          animation: gentleFloat 4s ease-in-out infinite;
         }
-        
-        .cosmic-shimmer {
-          animation: shimmer 3s ease-in-out infinite;
+        @keyframes gentleFloat {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-3px); }
         }
-        
-        @keyframes shimmer {
-          0%, 100% {
-            background-position: 0% 50%;
-          }
-          50% {
-            background-position: 100% 50%;
-          }
+
+        /* Fluid text reveal */
+        .message-fade-in {
+          animation: fluidReveal 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          opacity: 0;
+          transform: translateY(15px) scale(0.98);
+        }
+        @keyframes fluidReveal {
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .chakra-spin {
+          animation: rotateSpin 4s linear infinite;
+        }
+        @keyframes rotateSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
         }
       `}</style>
 
-      <div className="max-w-4xl mx-auto h-[95vh] flex flex-col cosmic-bg">
-        <div className="text-center py-6 mb-4">
-          <h1 
-            className="text-4xl font-bold mb-2 bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 bg-clip-text text-transparent golden-text-glow samarkan"
-          >
-            ✨ MADHAV ✨
+      {/* Background Layers */}
+      <div className="meditative-bg"></div>
+      <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-20 pointer-events-none mix-blend-screen"></div>
+
+      <div className="w-full max-w-4xl h-[92vh] md:h-[90vh] flex flex-col relative z-10 chat-container-glass rounded-[2.5rem] overflow-hidden">
+        
+        {/* Header Area */}
+        <div className="text-center pt-8 pb-4 relative z-20">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-1 bg-gradient-to-r from-transparent via-amber-500/50 to-transparent"></div>
+          
+          <h1 className="text-3xl md:text-4xl font-serif text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200 glowing-text tracking-widest font-medium">
+            M A D H A V
           </h1>
-          <p className="text-amber-300 text-sm flex items-center justify-center gap-2">
-            <span className="tilak-dot"></span>
-            <span>Message of Almighty's Divine Hymns And Values</span>
-            <span className="tilak-dot"></span>
-          </p>
+          <div className="flex items-center justify-center gap-3 mt-2 opacity-80">
+            <span className="w-8 h-[1px] bg-gradient-to-r from-transparent to-amber-400/50"></span>
+            <p className="text-amber-200/80 text-xs tracking-[0.2em] font-light uppercase">
+              The Divine Guide
+            </p>
+            <span className="w-8 h-[1px] bg-gradient-to-l from-transparent to-amber-400/50"></span>
+          </div>
         </div>
 
-        {/* Chat Container */}
-        <div className="flex-1 bg-[#0d1033]/60 backdrop-blur-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col border-2 border-amber-500/20 mandala-overlay">
-          {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto px-6 py-8 space-y-6 scrollbar-divine">
-            {messages.map((message, index) => (
-              <div
-                key={message?.id}
-                className={`flex gap-4 message-fade-in ${
-                  message.role === 'user' ? 'flex-row-reverse' : 'flex-row'
-                }`}
-              >
-                {/* Avatar */}
-
-                {message.role === 'assistant' && (
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-white text-xl shadow-lg shadow-amber-500/50">
-                    {isTyping && message.id === messages[messages.length - 1].id ? (
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center chakra-spin">
-                        <img src="/chakra.png" alt="chakra" className="w-7 h-7" />
-                      </div>
-                    ) : (
-                      <img src="/madhav.png" alt="madhav" />
-                    )}
-                  </div>
-                )}
-
-                
-                {message.role === 'user' && (
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-indigo-600 to-purple-600 flex items-center justify-center text-white text-lg shadow-lg shadow-indigo-500/50">
-                    <img src="/bhakt.png" alt=""  className='rounded-full'/>
-                  </div>
-                )}
-
-                {/* Message Bubble */}
-                <div className={`flex-1 max-w-[75%] ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`relative p-5 rounded-2xl shadow-md ${
-                      message.role === 'assistant'
-                        ? 'message-bubble-assistant rounded-tl-sm shadow-amber-500/10'
-                        : 'message-bubble-user rounded-tr-sm shadow-indigo-500/10'
-                    }`}
-                  >
-                    {/* Mandala Overlay for Assistant */}
-                    {message.role === 'assistant' && (
-                      <div className="absolute inset-0 opacity-10 pointer-events-none rounded-2xl">
-                        <svg className="w-full h-full" viewBox="0 0 200 200">
-                          <circle cx="100" cy="100" r="80" fill="none" stroke="#DAA520" strokeWidth="1" />
-                          <circle cx="100" cy="100" r="60" fill="none" stroke="#FFD700" strokeWidth="1" />
-                          <circle cx="100" cy="100" r="40" fill="none" stroke="#DAA520" strokeWidth="1" />
-                          <circle cx="100" cy="100" r="20" fill="none" stroke="#FFD700" strokeWidth="1" />
-                          <path d="M 100 20 L 100 180 M 20 100 L 180 100" stroke="#DAA520" strokeWidth="0.5" opacity="0.5"/>
-                        </svg>
-                      </div>
-                    )}
-
-                    <div className="relative z-10">
-                      <ReactMarkdown
-                        components={{
-                          p: ({node, ...props}) => (
-                            <p
-                              {...props}
-                              className="text-gray-100 leading-relaxed whitespace-pre-wrap"
-                              style={{ fontFamily: "'Inter', sans-serif" }}
-                            />
-                          ),
-                          strong: ({node, ...props}) => (
-                            <strong className="font-semibold text-gray-100" {...props} />
-                          ),
-                          em: ({node, ...props}) => (
-                            <em className="italic text-gray-100" {...props} />
-                          )
-                        }}
-                      >
-                        {
-                          message.content.replace(/\\n/g, '\n')
-                        }
-                      </ReactMarkdown>
-                      {message.error && (
-                        <div className="mt-3 flex justify-end">
-                          <button
-                            onClick={() => handleRetry(message.id)}
-                            className="px-3 py-1 text-xs bg-gradient-to-r from-amber-500/30 to-yellow-500/30 
-                                      hover:from-amber-500/50 hover:to-yellow-500/50 
-                                      text-amber-200 rounded-full border border-amber-400/30 
-                                      transition-all duration-200 hover:shadow-md hover:shadow-amber-500/20"
-                          >
-                            🔄 Retry
-                          </button>
-                        </div>
-                      )}
+        {/* Chat Messages Area */}
+        <div className="flex-1 overflow-y-auto px-4 md:px-8 py-6 space-y-8 scrollbar-divine relative z-10">
+          {messages.map((message, index) => (
+            <div
+              key={message?.id}
+              className={`flex gap-4 md:gap-6 message-fade-in ${
+                message.role === 'user' ? 'flex-row-reverse' : 'flex-row'
+              }`}
+            >
+              {/* Avatars */}
+              {message.role === 'assistant' && (
+                <div className="flex-shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center relative avatar-float">
+                  <div className="absolute inset-0 rounded-full bg-amber-500/20 blur-md"></div>
+                  {isTyping && message.id === messages[messages.length - 1].id ? (
+                    <div className="w-full h-full rounded-full bg-gradient-to-br from-amber-900 via-amber-600 to-yellow-500 flex items-center justify-center chakra-spin p-2 border border-amber-400/30">
+                      <img src="/chakra.png" alt="Sudarshan" className="w-full h-full object-contain opacity-80" />
                     </div>
-                  </div>
-                  <div className={`text-xs text-amber-400/60 mt-1 px-2 ${message.role === 'user' ? 'text-right' : 'text-left'}`}>
-                    {message.timestamp.toLocaleTimeString('en-IN', { 
-                      hour: '2-digit', 
-                      minute: '2-digit' 
-                    })}
+                  ) : (
+                    <img src="/madhav.png" alt="Madhav" className="w-full h-full rounded-full object-cover border border-amber-500/30 shadow-[0_0_15px_rgba(251,191,36,0.3)]" />
+                  )}
+                </div>
+              )}
+
+              {message.role === 'user' && (
+                <div className="flex-shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center relative">
+                  <div className="absolute inset-0 rounded-full bg-teal-500/10 blur-md"></div>
+                  <img src="/bhakt.png" alt="Bhakt" className="w-full h-full rounded-full object-cover border border-teal-500/20 shadow-sm" />
+                </div>
+              )}
+
+              {/* Message Bubbles */}
+              <div className={`flex-1 max-w-[85%] md:max-w-[75%] ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
+                <div
+                  className={`relative px-6 py-5 rounded-3xl ${
+                    message.role === 'assistant'
+                      ? 'message-bubble-assistant rounded-tl-sm'
+                      : 'message-bubble-user rounded-tr-sm'
+                  }`}
+                >
+                  <div className="relative z-10 text-[0.95rem] md:text-base">
+                    <ReactMarkdown
+                      components={{
+                        p: ({node, ...props}) => (
+                          <p
+                            {...props}
+                            className="text-gray-200/95 leading-loose whitespace-pre-wrap font-light tracking-wide"
+                            style={{ fontFamily: "'Outfit', sans-serif" }}
+                          />
+                        ),
+                        strong: ({node, ...props}) => (
+                          <strong className="font-medium text-amber-200" {...props} />
+                        ),
+                        em: ({node, ...props}) => (
+                          <em className="italic text-teal-200/80" {...props} />
+                        )
+                      }}
+                    >
+                      {message.content.replace(/\\n/g, '\n')}
+                    </ReactMarkdown>
+                    
+                    {message.error && (
+                      <div className="mt-4 flex justify-end">
+                        <button
+                          onClick={() => handleRetry(message.id)}
+                          className="px-4 py-1.5 text-xs bg-amber-950/40 hover:bg-amber-900/60 
+                                     text-amber-200/90 rounded-full border border-amber-500/20 
+                                     transition-all duration-300 flex items-center gap-2"
+                        >
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                          Seek Again
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
+                <div className={`text-[10px] text-gray-500 mt-2 px-2 tracking-wider ${message.role === 'user' ? 'text-right' : 'text-left'}`}>
+                  {message.timestamp.toLocaleTimeString('en-IN', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}
+                </div>
               </div>
+            </div>
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Bottom Interaction Area */}
+        <div className="p-4 md:p-6 bg-gradient-to-t from-[#02040f] via-[#02040f]/90 to-transparent relative z-20">
+          
+          {/* Quick Prompts (Like prayer beads) */}
+          <div className="flex gap-3 overflow-x-auto pb-4 scrollbar-divine -mx-2 px-2">
+            {['Guide my path', 'How to find inner peace?', 'Overcoming attachment', 'Meaning of Dharma'].map((prompt, idx) => (
+              <button
+                key={idx}
+                onClick={() => setInputText(prompt)}
+                className="px-5 py-2 bg-white/5 hover:bg-white/10 rounded-full text-xs md:text-sm text-gray-300 hover:text-amber-200 whitespace-nowrap transition-all duration-300 border border-white/5 hover:border-amber-500/30 backdrop-blur-sm"
+                style={{ fontFamily: "'Outfit', sans-serif" }}
+              >
+                {prompt}
+              </button>
             ))}
-
-            <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Area */}
-          <div className="p-4 bg-gradient-to-t from-[#0a0c29]/90 to-transparent backdrop-blur-sm border-t border-amber-500/10">
-            <div className="sacred-border divine-glow">
-              <div className="bg-[#151933] rounded-[22px] flex items-end gap-3 p-3">
-                <TextareaAutosize
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Apni Duvidha Likhe..."
-                  minRows={1}
-                  maxRows={5}
-                  className="flex-1 bg-transparent outline-none resize-none text-gray-100 placeholder-amber-400/50 px-3 py-2 overflow-y-auto"
-                  style={{ fontFamily: "'Inter', sans-serif" }}
-                />
-                {/* Send Button */}
-                <button
-                  onClick={handleSend}
-                  disabled={!inputText.trim()}
-                  className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:via-yellow-600 hover:to-amber-700 disabled:from-gray-600 disabled:to-gray-700 text-white flex items-center justify-center shadow-lg shadow-amber-500/30 transition-all duration-200 hover:scale-105 hover:shadow-amber-500/50 disabled:scale-100 disabled:cursor-not-allowed disabled:shadow-none"
-                >
-                  <span className="text-xl">🙏</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Prompts */}
-            <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
-              {['Please Guide me to', 'How To Get Rid Of Guilt', 'How To Find Peace', 'What is Yog and Kshem'].map((prompt, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setInputText(prompt)}
-                  className="px-4 py-2 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 hover:from-amber-500/30 hover:to-yellow-500/30 rounded-full text-sm text-amber-300 whitespace-nowrap transition-all duration-200 border border-amber-500/30 hover:border-amber-400/50 hover:shadow-md hover:shadow-amber-500/20"
-                  style={{ fontFamily: "'Inter', sans-serif" }}
-                >
-                  {prompt}
-                </button>
-              ))}
+          {/* Input Field */}
+          <div className="relative group">
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-teal-500/20 via-amber-500/20 to-teal-500/20 rounded-3xl blur opacity-30 group-focus-within:opacity-60 transition duration-1000 group-focus-within:duration-200"></div>
+            <div className="relative bg-[#0a0f25] border border-white/10 rounded-3xl flex items-end gap-3 p-2 md:p-3 shadow-2xl transition-all duration-300 focus-within:border-amber-500/30">
+              <TextareaAutosize
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyPress={handleKeyPress}
+                placeholder="Share your thoughts, Parth..."
+                minRows={1}
+                maxRows={4}
+                className="flex-1 bg-transparent outline-none resize-none text-gray-200 placeholder-gray-600 px-4 py-3 overflow-y-auto text-sm md:text-base"
+                style={{ fontFamily: "'Outfit', sans-serif" }}
+              />
+              <button
+                onClick={handleSend}
+                disabled={!inputText.trim() || isTyping}
+                className="flex-shrink-0 w-10 h-10 md:w-12 md:h-12 mb-1 mr-1 rounded-full bg-gradient-to-br from-amber-600 to-amber-800 disabled:from-gray-800 disabled:to-gray-900 disabled:text-gray-600 text-amber-100 flex items-center justify-center transition-all duration-300 hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed shadow-[0_0_15px_rgba(217,119,6,0.2)] disabled:shadow-none"
+              >
+                <svg className="w-5 h-5 md:w-6 md:h-6 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+              </button>
             </div>
           </div>
+          
         </div>
-
-        {/* Footer */}
-        <div className="text-center mt-4 text-xs text-amber-400/50">
-          <p>Powered by Divine Intelligence • May wisdom guide your journey</p>
-        </div>
+      </div>
+      
+      {/* Footer Text outside the glass container */}
+      <div className="absolute bottom-1 md:bottom-2 text-center w-full text-[10px] text-gray-500/50 tracking-widest uppercase z-0">
+        May wisdom guide your journey
       </div>
     </div>
   );
