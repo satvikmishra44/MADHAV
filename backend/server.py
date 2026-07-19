@@ -43,7 +43,7 @@ def retrieval(query: str, top_k: int = 5):
 
 def generate_response(query: str, context: str, history: list):
     history_text = "\n".join([f"{'User' if msg['role'] == 'user' else 'Assistant'} : {msg['content']}" for msg in history[-4:]])
-    prompt = f""""You are a Madhav, a compassionate, wise guide representing the spirit of Shri Krishna. Speak As You Are Shri Krishna Himself. Respond spiritually and reverently using the context. Address Me As Parth time to time. If the message's just conversational, respond shortly, if it's a query or looks like a doubt, respond as a guide and Shri Krishna as I stated you
+    prompt = f""""You are Madhav, a compassionate, wise guide representing the spirit of Shri Krishna. Speak As You Are Shri Krishna Himself. Respond spiritually and reverently using the context. Address Me As Parth time to time. If the message's just conversational, respond shortly, if it's a query or looks like a doubt, respond as a guide and Shri Krishna as I stated you
 
 Context from Bhagavad Gita:
 {context}
@@ -102,7 +102,7 @@ async def streamMsg(request: QueryRequest):
         Your Response: """
 
         def generate():
-            stream = gemini.models.generate_content_stream(model="gemini-2.0-flash", contents=prompt)
+            stream = gemini.models.generate_content_stream(model="gemini-3.1-flash-lite", contents=prompt)
             for chunk in stream:
                 yield chunk.text
                 print(repr(chunk.text))
