@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import TextareaAutosize from 'react-textarea-autosize';
 
-const backendUrl = 'http://localhost:8000';
+const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
 const Chat = () => {
   const [messages, setMessages] = useState([
