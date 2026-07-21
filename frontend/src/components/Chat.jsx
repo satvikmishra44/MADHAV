@@ -27,84 +27,132 @@ const Chat = () => {
   }, [messages]);
 
   const handleSend = async () => {
-    if(!inputText.trim()) return ;
-    const userMessage = {
-      id: messages.length + 1,
-      role: 'user',
-      content: inputText,
-      timestamp: new Date(),
-    };
+  if (!inputText.trim()) return;
 
-    setMessages([...messages, userMessage]);
-    setInputText('');
-    setIsTyping(true);
+  const userMessage = {
+    id: messages.length + 1,
+    role: 'user',
+    content: inputText,
+    timestamp: new Date(),
+  };
 
-    const aiMessage = {
-      id: messages.length + 2,
-      role: 'assistant',
-      content: "",
-      timestamp: new Date()
+  setMessages(prev => [...prev, userMessage]);
+  setInputText('');
+  setIsTyping(true);
+
+  const aiMessage = {
+    id: messages.length + 2,
+    role: 'assistant',
+    content: "",
+    timestamp: new Date(),
+  };
+
+  setMessages(prev => [...prev, aiMessage]);
+
+  try {
+    const res = await fetch(`${backendUrl}/query/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+      },
+      body: JSON.stringify({
+        query: userMessage.content,
+        history: messages.slice(1).slice(-4),
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error("Network response wasn't ok");
     }
-    setMessages(prev => [...prev, aiMessage]);
 
-    try{
-      const res = await fetch(`${backendUrl}/query/stream`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          query: userMessage.content,
-          history: messages.slice(1).slice(-4)
-        })
-      });
-      if(!res.ok){
-        throw new Error("Network Response Wasn't Ok");
-      }
-      if(!res.body){
-        throw new Error("ReadableStream Not Supported");
-      }
+    if (!res.body) {
+      throw new Error("ReadableStream not supported");
+    }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let partialText = "";
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let partialText = "";
 
-      while(true){
-        const {done, value} = await reader.read();
-        if(done){
-          break;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+
+      const events = buffer.split("\n\n");
+      buffer = events.pop() || "";
+
+      for (const event of events) {
+        const lines = event.split("\n");
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+
+          const jsonStr = line.slice(6);
+
+          try {
+            const payload = JSON.parse(jsonStr);
+
+            if (payload.type === "chunk") {
+              partialText += payload.text || "";
+
+              setMessages(prev => {
+                const updated = [...prev];
+                const idx = updated.findIndex(msg => msg.id === aiMessage.id);
+                if (idx !== -1) {
+                  updated[idx] = {
+                    ...updated[idx],
+                    content: partialText,
+                    error: false,
+                  };
+                }
+                return updated;
+              });
+            }
+
+            if (payload.type === "error") {
+              setMessages(prev => {
+                const updated = [...prev];
+                const idx = updated.findIndex(msg => msg.id === aiMessage.id);
+                if (idx !== -1) {
+                  updated[idx] = {
+                    ...updated[idx],
+                    content: payload.text || "Server Error: Madhav could not respond right now.",
+                    error: true,
+                  };
+                }
+                return updated;
+              });
+            }
+
+            if (payload.type === "done") {
+              setIsTyping(false);
+            }
+          } catch (err) {
+            console.error("Failed to parse SSE payload:", err, jsonStr);
+          }
         }
-
-        partialText += decoder.decode(value, {stream: true});
-
-        setMessages((prev) => {
-          const updated = [...prev];
-          const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
-          if(idx !== -1){
-            updated[idx].content = partialText;
-            return updated
-          }
-        })
       }
-    } catch(err){
-        console.error("Error fetching response:", err);
-        setMessages((prev) => {
-          const updated = [...prev];
-          const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
-          if (idx !== -1) {
-            updated[idx] = {
-              ...updated[idx],
-              content: "Server Error: Madhav could not respond right now.",
-              error: true,
-            };
-          }
-          return updated;
-      });
-    } finally{
-      setIsTyping(false);
     }
+  } catch (err) {
+    console.error("Error fetching response:", err);
+    setMessages(prev => {
+      const updated = [...prev];
+      const idx = updated.findIndex(msg => msg.id === aiMessage.id);
+      if (idx !== -1) {
+        updated[idx] = {
+          ...updated[idx],
+          content: "Server Error: Madhav could not respond right now.",
+          error: true,
+        };
+      }
+      return updated;
+    });
+  } finally {
+    setIsTyping(false);
   }
-
+};
 
   const handleRetry = async (failedMsgId) => {
     const failedMsgIndex = messages.findIndex((msg) => msg.id === failedMsgId);

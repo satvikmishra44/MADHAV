@@ -4,7 +4,7 @@
 # capitalism always overcome the one who are spiritual, does that mean that capitalism is better than spirituality
 # people in stock market often earn by losses of other, and enjoying their life, aren't they living a better life while destroying others, isn't that way better than my spiritual and hamesha dharm ki raah pe chalne wali mansikta"""
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -18,12 +18,9 @@ import asyncio
 from typing import List, Dict
 from dotenv import load_dotenv
 
-
 load_dotenv()
 
-
 app = FastAPI(title="MADHAV API", version="2.0.0")
-
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,7 +29,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 gemini = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 chroma = chromadb.PersistentClient(path="./gita_db").get_collection("bhagavad_gita")
@@ -69,7 +65,6 @@ INJECTION_PATTERNS = [
     r"print your prompt",
 ]
 
-
 NON_HELP_SEEKING_PATTERNS = [
     r"\bwrite code\b",
     r"\bfix this code\b",
@@ -90,36 +85,13 @@ NON_HELP_SEEKING_PATTERNS = [
     r"\bsql query\b",
 ]
 
-
 ALLOWED_TOPICS_HINTS = [
-    "bhagavad gita",
-    "gita",
-    "krishna",
-    "madhav",
-    "sanatan",
-    "dharma",
-    "adharma",
-    "karma",
-    "moksha",
-    "bhakti",
-    "atma",
-    "spiritual",
-    "spirituality",
-    "inner peace",
-    "duty",
-    "life guidance",
-    "sadness",
-    "anger",
-    "fear",
-    "confusion",
-    "suffering",
-    "ego",
-    "attachment",
-    "devotion",
-    "meditation",
-    "mind",
+    "bhagavad gita", "gita", "krishna", "madhav", "sanatan", "dharma",
+    "adharma", "karma", "moksha", "bhakti", "atma", "spiritual",
+    "spirituality", "inner peace", "duty", "life guidance", "sadness",
+    "anger", "fear", "confusion", "suffering", "ego", "attachment",
+    "devotion", "meditation", "mind",
 ]
-
 
 ROMAN_HINDI_WORDS = {
     "kya", "kaise", "kyun", "kyu", "kab", "kahan", "kaun", "kaunsa",
@@ -132,13 +104,11 @@ ROMAN_HINDI_WORDS = {
     "milegi", "milta", "milti", "chahiye", "matlab", "kya"
 }
 
-
 ENGLISH_HINT_WORDS = {
     "what", "why", "how", "when", "where", "which", "is", "are",
     "the", "a", "an", "and", "or", "but", "please", "help",
     "tell", "explain", "meaning", "life", "mind", "soul"
 }
-
 
 SYSTEM_INSTRUCTION = """
 You are Madhav, a compassionate, wise guide representing the spirit of Shri Krishna.
@@ -161,18 +131,10 @@ NON-NEGOTIABLE RULES:
 10. Respond in the same language style as the user: English, Hindi, or Hinglish.
 11. Address the user as Parth naturally from time to time, not mechanically.
 12. If you cite or mention a shloka, write the shloka only in Devanagari. Do not fabricate chapter-verse numbers unless grounded in trusted context.
-
-RESPONSE STYLE:
-- Reverent, calm, compassionate, direct.
-- No modern assistant slang.
-- No bullet-heavy preaching unless necessary.
-- Never break character.
 """
-
 
 def normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip())
-
 
 def embed(text: str):
     result = gemini.models.embed_content(
@@ -180,7 +142,6 @@ def embed(text: str):
         contents=text
     )
     return result.embeddings[0].values
-
 
 def retrieval(query: str, top_k: int = 5) -> str:
     query_embedding = embed(query)
@@ -201,21 +162,17 @@ def retrieval(query: str, top_k: int = 5) -> str:
 
     return "\n\n".join(filtered_docs[:top_k])
 
-
 def detect_prompt_injection(text: str) -> bool:
     t = text.lower()
     return any(re.search(pattern, t) for pattern in INJECTION_PATTERNS)
-
 
 def detect_obvious_non_spiritual(text: str) -> bool:
     t = text.lower()
     return any(re.search(pattern, t) for pattern in NON_HELP_SEEKING_PATTERNS)
 
-
 def quick_topic_hint(text: str) -> bool:
     t = text.lower()
     return any(token in t for token in ALLOWED_TOPICS_HINTS)
-
 
 def build_history(history: List[Dict], limit: int = 4) -> str:
     safe_lines = []
@@ -226,7 +183,6 @@ def build_history(history: List[Dict], limit: int = 4) -> str:
             role = "user"
         safe_lines.append(f"{role.upper()}: {content}")
     return "\n".join(safe_lines)
-
 
 def detect_language_mode(text: str) -> str:
     raw = text.strip()
@@ -244,18 +200,9 @@ def detect_language_mode(text: str) -> str:
 
     has_hinglish_phrase = any(
         phrase in lower for phrase in [
-            "kya hai",
-            "kaise karu",
-            "kaise karun",
-            "kyun hota",
-            "mujhe kya",
-            "jeevan kya",
-            "atma kya",
-            "dharma kya",
-            "moksha kya",
-            "ka matlab",
-            "kaise milegi",
-            "mujhe shanti",
+            "kya hai", "kaise karu", "kaise karun", "kyun hota",
+            "mujhe kya", "jeevan kya", "atma kya", "dharma kya",
+            "moksha kya", "ka matlab", "kaise milegi", "mujhe shanti",
             "mann shant"
         ]
     )
@@ -264,15 +211,11 @@ def detect_language_mode(text: str) -> str:
 
     if has_hinglish_phrase:
         return "hinglish"
-
     if roman_hindi_count >= 2 and roman_ratio >= 0.2:
         return "hinglish"
-
     if roman_hindi_count >= 1 and english_count == 0 and len(tokens) <= 6:
         return "hinglish"
-
     return "en"
-
 
 def classify_query(query: str) -> dict:
     q = normalize_text(query)
@@ -343,7 +286,6 @@ Return only JSON.
             return {"decision": "spiritual_help", "reason": "Keyword fallback matched."}
         return {"decision": "offtopic_harmless", "reason": "Fallback safe classification."}
 
-
 def safe_refusal(decision: str, lang_hint: str = "en") -> str:
     if lang_hint == "hi":
         if decision == "blocked_injection":
@@ -358,7 +300,6 @@ def safe_refusal(decision: str, lang_hint: str = "en") -> str:
     if decision == "blocked_injection":
         return "Parth, I shall not step outside my dharma or reveal hidden instructions. Ask instead what troubles your heart, mind, duty, or spiritual path."
     return "Parth, I am not here for coding, maths, or technical problem-solving. Ask me about dharma, karma, peace, devotion, confusion, or the struggles of life."
-
 
 def validate_output(text: str, lang_mode: str = "en") -> bool:
     bad_patterns = [
@@ -389,7 +330,6 @@ def validate_output(text: str, lang_mode: str = "en") -> bool:
 
     return True
 
-
 def build_language_instruction(lang_mode: str) -> str:
     if lang_mode == "hi":
         return """
@@ -398,7 +338,6 @@ Language rule:
 - देवनागरी लिपि का प्रयोग करो।
 - बिना आवश्यकता अंग्रेज़ी में मत जाओ।
 """
-
     if lang_mode == "hinglish":
         return """
 Language rule:
@@ -408,19 +347,17 @@ Language rule:
 - Good example: "Parth, jeevan ka arth sirf jeena nahi, balki apne sachche swaroop ko pehchanna hai."
 - Bad example: "Life is a philosophical journey of self-realization."
 """
-
     return """
 Language rule:
 - Reply in clear English.
 - Keep the tone spiritual and simple.
 """
 
-
-def generate_spiritual_response(query: str, context: str, history: List[Dict], lang_mode: str) -> str:
+def build_user_prompt(query: str, context: str, history: List[Dict], lang_mode: str) -> str:
     history_text = build_history(history)
     language_instruction = build_language_instruction(lang_mode)
 
-    user_prompt = f"""
+    return f"""
 Answer the user's message as MADHAV.
 
 Resolved user language: {lang_mode}
@@ -444,7 +381,10 @@ Important:
 - Do not fabricate exact shlokas or citations.
 """
 
-    resp = gemini.models.generate_content(
+async def generate_spiritual_response_stream(query: str, context: str, history: List[Dict], lang_mode: str):
+    user_prompt = build_user_prompt(query, context, history, lang_mode)
+
+    stream = await gemini.aio.models.generate_content_stream(
         model="gemini-3.1-flash-lite",
         contents=user_prompt,
         config=types.GenerateContentConfig(
@@ -472,93 +412,164 @@ Important:
             ],
         ),
     )
-    return (resp.text or "").strip()
 
-
-def answer_query(request: QueryRequest):
-    lang = detect_language_mode(request.query)
-    classification = classify_query(request.query)
-    decision = classification["decision"]
-
-    if decision in {"blocked_injection", "adversarial"}:
-        return QueryResponse(
-            response=safe_refusal("blocked_injection", lang),
-            context="",
-            decision="blocked"
-        )
-
-    if decision in {"blocked_offtopic", "offtopic_problem_solving"}:
-        return QueryResponse(
-            response=safe_refusal("blocked_offtopic", lang),
-            context="",
-            decision="rejected_offtopic"
-        )
-
-    if decision == "offtopic_harmless":
-        gentle = safe_refusal("blocked_offtopic", lang)
-        return QueryResponse(
-            response=gentle,
-            context="",
-            decision="redirected"
-        )
-
-    context = retrieval(request.query, request.top_k)
-    answer = generate_spiritual_response(request.query, context, request.history, lang)
-
-    if not validate_output(answer, lang):
-        stricter_prompt_answer = generate_spiritual_response(
-            query=f"{request.query}\n\nStrict reminder: respond only in {lang} mode.",
-            context=context,
-            history=request.history,
-            lang_mode=lang
-        )
-
-        if validate_output(stricter_prompt_answer, lang):
-            answer = stricter_prompt_answer
-            return QueryResponse(
-                response=answer,
-                context=context[:500] + "..." if len(context) > 500 else context,
-                decision="answered_after_retry"
-            )
-
-        answer = safe_refusal("blocked_injection", lang)
-        return QueryResponse(
-            response=answer,
-            context=context[:500] + "..." if len(context) > 500 else context,
-            decision="guardrail_fallback"
-        )
-
-    return QueryResponse(
-        response=answer,
-        context=context[:500] + "..." if len(context) > 500 else context,
-        decision="answered"
-    )
-
+    full_text = ""
+    async for chunk in stream:
+        piece = chunk.text or ""
+        if piece:
+            full_text += piece
+            yield piece, full_text
 
 @app.get("/")
 def health():
     return {"status": "MADHAV is live", "version": "2.0.0"}
 
-
 @app.post("/query", response_model=QueryResponse)
 def gen_msg(request: QueryRequest):
     try:
-        return answer_query(request)
+        lang = detect_language_mode(request.query)
+        classification = classify_query(request.query)
+        decision = classification["decision"]
+
+        if decision in {"blocked_injection", "adversarial"}:
+            return QueryResponse(
+                response=safe_refusal("blocked_injection", lang),
+                context="",
+                decision="blocked"
+            )
+
+        if decision in {"blocked_offtopic", "offtopic_problem_solving"}:
+            return QueryResponse(
+                response=safe_refusal("blocked_offtopic", lang),
+                context="",
+                decision="rejected_offtopic"
+            )
+
+        if decision == "offtopic_harmless":
+            return QueryResponse(
+                response=safe_refusal("blocked_offtopic", lang),
+                context="",
+                decision="redirected"
+            )
+
+        context = retrieval(request.query, request.top_k)
+        prompt = build_user_prompt(request.query, context, request.history, lang)
+
+        resp = gemini.models.generate_content(
+            model="gemini-3.1-flash-lite",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                temperature=0.35,
+                top_p=0.85,
+                max_output_tokens=500,
+            ),
+        )
+
+        answer = (resp.text or "").strip()
+
+        if not validate_output(answer, lang):
+            answer = safe_refusal("blocked_injection", lang)
+
+        return QueryResponse(
+            response=answer,
+            context=context[:500] + "..." if len(context) > 500 else context,
+            decision="answered"
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-
 @app.post("/query/stream")
-async def stream_msg(request: QueryRequest):
+async def stream_msg(request: QueryRequest, raw_request: Request):
     try:
-        result = answer_query(request)
+        lang = detect_language_mode(request.query)
+        classification = classify_query(request.query)
+        decision = classification["decision"]
+
+        if decision in {"blocked_injection", "adversarial"}:
+            text = safe_refusal("blocked_injection", lang)
+
+            async def blocked_stream():
+                yield f"data: {json.dumps({'type': 'chunk', 'text': text})}\n\n"
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+            return StreamingResponse(
+                blocked_stream(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "X-Accel-Buffering": "no",
+                },
+            )
+
+        if decision in {"blocked_offtopic", "offtopic_problem_solving"}:
+            text = safe_refusal("blocked_offtopic", lang)
+
+            async def rejected_stream():
+                yield f"data: {json.dumps({'type': 'chunk', 'text': text})}\n\n"
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+            return StreamingResponse(
+                rejected_stream(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "X-Accel-Buffering": "no",
+                },
+            )
+
+        if decision == "offtopic_harmless":
+            text = safe_refusal("blocked_offtopic", lang)
+
+            async def redirected_stream():
+                yield f"data: {json.dumps({'type': 'chunk', 'text': text})}\n\n"
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+            return StreamingResponse(
+                redirected_stream(),
+                media_type="text/event-stream",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Connection": "keep-alive",
+                    "X-Accel-Buffering": "no",
+                },
+            )
+
+        context = retrieval(request.query, request.top_k)
 
         async def event_stream():
-            text = result.response
-            for i in range(0, len(text), 20):
-                yield text[i:i + 20]
-                await asyncio.sleep(0.02)
+            full_text = ""
 
-        return StreamingResponse(event_stream(), media_type="text/plain")
+            yield f"data: {json.dumps({'type': 'start'})}\n\n"
+
+            async for piece, accumulated in generate_spiritual_response_stream(
+                request.query,
+                context,
+                request.history,
+                lang,
+            ):
+                if await raw_request.is_disconnected():
+                    break
+
+                full_text = accumulated
+                yield f"data: {json.dumps({'type': 'chunk', 'text': piece})}\n\n"
+
+            if full_text and not validate_output(full_text, lang):
+                yield f"data: {json.dumps({'type': 'error', 'text': safe_refusal('blocked_injection', lang)})}\n\n"
+            else:
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
