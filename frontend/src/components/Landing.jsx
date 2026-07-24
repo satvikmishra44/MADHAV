@@ -2,10 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CurvedLoop from './CurvedLoop';
 
+const backendUrl = import.meta.env.VITE_BACKEND_URL;
+
 function Landing() {
   const navigate = useNavigate();
   const [isFixed, setIsFixed] = useState(true);
   const [opacity, setOpacity] = useState(1);
+
+  useEffect(() => {
+    fetch(`${backendUrl}/`).catch((err) =>
+      console.error(err)
+    );
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
