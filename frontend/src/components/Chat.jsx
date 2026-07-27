@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import TextareaAutosize from 'react-textarea-autosize';
 
@@ -16,44 +16,78 @@ const Chat = () => {
   ]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const textareaRef = useRef(null);
+  const shouldAutoScrollRef = useRef(true);
 
   useEffect(() => {
     fetch(`${backendUrl}/`).catch((err) => console.error(err));
   }, []);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const isNearBottom = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 140;
   };
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+  const scrollToBottom = (behavior = 'auto') => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior,
+    });
+  };
+
+  const handleMessagesScroll = () => {
+    shouldAutoScrollRef.current = isNearBottom();
+  };
+
+  useLayoutEffect(() => {
+    if (shouldAutoScrollRef.current) {
+      scrollToBottom(isTyping ? 'auto' : 'smooth');
+    }
+  }, [messages, isTyping]);
+
+  const keepTextareaLastLineVisible = () => {
+    requestAnimationFrame(() => {
+      const ta = textareaRef.current;
+      if (!ta) return;
+      ta.scrollTop = ta.scrollHeight;
+    });
+  };
 
   const handleSend = async () => {
-    if (!inputText.trim()) return;
+    if (!inputText.trim() || isTyping) return;
+
+    const currentInput = inputText;
+    const now = Date.now();
 
     const userMessage = {
-      id: messages.length + 1,
+      id: now,
       role: 'user',
-      content: inputText,
+      content: currentInput,
       timestamp: new Date(),
     };
 
-    setMessages(prev => [...prev, userMessage]);
-    setInputText('');
-    setIsTyping(true);
-
     const aiMessage = {
-      id: messages.length + 2,
+      id: now + 1,
       role: 'assistant',
       content: '',
       timestamp: new Date(),
+      error: false,
     };
 
-    setMessages(prev => [...prev, aiMessage]);
+    shouldAutoScrollRef.current = true;
+    setMessages((prev) => [...prev, userMessage, aiMessage]);
+    setInputText('');
+    setIsTyping(true);
 
     try {
+      const historyForRequest = messages.slice(1).slice(-4);
+
       const res = await fetch(`${backendUrl}/query/stream`, {
         method: 'POST',
         headers: {
@@ -61,8 +95,8 @@ const Chat = () => {
           'Accept': 'text/event-stream',
         },
         body: JSON.stringify({
-          query: userMessage.content,
-          history: messages.slice(1).slice(-4),
+          query: currentInput,
+          history: historyForRequest,
         }),
       });
 
@@ -84,29 +118,50 @@ const Chat = () => {
 
         for (const event of events) {
           const lines = event.split('\n');
+
           for (const line of lines) {
             if (!line.startsWith('data: ')) continue;
+
             const jsonStr = line.slice(6);
+
             try {
               const payload = JSON.parse(jsonStr);
+
               if (payload.type === 'chunk') {
                 partialText += payload.text || '';
-                setMessages(prev => {
+
+                setMessages((prev) => {
                   const updated = [...prev];
-                  const idx = updated.findIndex(msg => msg.id === aiMessage.id);
-                  if (idx !== -1) updated[idx] = { ...updated[idx], content: partialText, error: false };
+                  const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
+                  if (idx !== -1) {
+                    updated[idx] = {
+                      ...updated[idx],
+                      content: partialText,
+                      error: false,
+                    };
+                  }
                   return updated;
                 });
               }
+
               if (payload.type === 'error') {
-                setMessages(prev => {
+                setMessages((prev) => {
                   const updated = [...prev];
-                  const idx = updated.findIndex(msg => msg.id === aiMessage.id);
-                  if (idx !== -1) updated[idx] = { ...updated[idx], content: payload.text || 'Server Error: Madhav could not respond right now.', error: true };
+                  const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
+                  if (idx !== -1) {
+                    updated[idx] = {
+                      ...updated[idx],
+                      content: payload.text || 'Server Error: Madhav could not respond right now.',
+                      error: true,
+                    };
+                  }
                   return updated;
                 });
               }
-              if (payload.type === 'done') setIsTyping(false);
+
+              if (payload.type === 'done') {
+                setIsTyping(false);
+              }
             } catch (err) {
               console.error('Failed to parse SSE payload:', err, jsonStr);
             }
@@ -115,10 +170,17 @@ const Chat = () => {
       }
     } catch (err) {
       console.error('Error fetching response:', err);
-      setMessages(prev => {
+
+      setMessages((prev) => {
         const updated = [...prev];
-        const idx = updated.findIndex(msg => msg.id === aiMessage.id);
-        if (idx !== -1) updated[idx] = { ...updated[idx], content: 'Server Error: Madhav could not respond right now.', error: true };
+        const idx = updated.findIndex((msg) => msg.id === aiMessage.id);
+        if (idx !== -1) {
+          updated[idx] = {
+            ...updated[idx],
+            content: 'Server Error: Madhav could not respond right now.',
+            error: true,
+          };
+        }
         return updated;
       });
     } finally {
@@ -129,15 +191,20 @@ const Chat = () => {
   const handleRetry = async (failedMsgId) => {
     const failedMsgIndex = messages.findIndex((msg) => msg.id === failedMsgId);
     if (failedMsgIndex === -1) return;
+
     const lastUserMsg = [...messages].reverse().find((msg) => msg.role === 'user');
     if (!lastUserMsg) return;
 
+    shouldAutoScrollRef.current = true;
     setIsTyping(true);
 
     try {
       const res = await fetch(`${backendUrl}/query/stream`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+        },
         body: JSON.stringify({
           query: lastUserMsg.content,
           history: messages.slice(1).filter((msg) => msg.id < failedMsgId).slice(-4),
@@ -162,13 +229,26 @@ const Chat = () => {
 
         for (const event of events) {
           const lines = event.split('\n');
+
           for (const line of lines) {
             if (!line.startsWith('data: ')) continue;
+
             const jsonStr = line.slice(6);
+
             try {
               const payload = JSON.parse(jsonStr);
-              if (payload.type === 'chunk') partialText += payload.text || '';
-              if (payload.type === 'done') setIsTyping(false);
+
+              if (payload.type === 'chunk') {
+                partialText += payload.text || '';
+              }
+
+              if (payload.type === 'error') {
+                partialText = payload.text || 'Server Error: Madhav could not respond right now.';
+              }
+
+              if (payload.type === 'done') {
+                setIsTyping(false);
+              }
             } catch (err) {
               console.error('Failed to parse SSE payload:', err, jsonStr);
             }
@@ -178,7 +258,13 @@ const Chat = () => {
         setMessages((prev) => {
           const updated = [...prev];
           const idx = updated.findIndex((m) => m.id === failedMsgId);
-          if (idx !== -1) updated[idx] = { ...updated[idx], content: partialText, error: false };
+          if (idx !== -1) {
+            updated[idx] = {
+              ...updated[idx],
+              content: partialText,
+              error: false,
+            };
+          }
           return updated;
         });
       }
@@ -249,6 +335,10 @@ const Chat = () => {
           background: rgba(251, 191, 36, 0.32);
         }
 
+        .scrollbar-divine {
+          overflow-anchor: none;
+        }
+
         .avatar-float { animation: gentleFloat 4s ease-in-out infinite; }
         @keyframes gentleFloat {
           0%, 100% { transform: translateY(0); }
@@ -268,6 +358,28 @@ const Chat = () => {
         @keyframes rotateSpin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
+        }
+
+        .chat-textarea {
+          overflow-anchor: none;
+          scrollbar-gutter: stable;
+        }
+
+        .chat-textarea::-webkit-scrollbar {
+          width: 4px;
+        }
+
+        .chat-textarea::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .chat-textarea::-webkit-scrollbar-thumb {
+          background: rgba(251, 191, 36, 0.18);
+          border-radius: 999px;
+        }
+
+        .chat-textarea::-webkit-scrollbar-thumb:hover {
+          background: rgba(251, 191, 36, 0.28);
         }
       `}</style>
 
@@ -289,7 +401,11 @@ const Chat = () => {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 md:px-12 py-6 space-y-6 scrollbar-divine relative z-10">
+        <div
+          ref={messagesContainerRef}
+          onScroll={handleMessagesScroll}
+          className="flex-1 overflow-y-auto px-6 md:px-12 py-6 space-y-6 scrollbar-divine relative z-10"
+        >
           {messages.map((message) => (
             <div
               key={message?.id}
@@ -303,7 +419,11 @@ const Chat = () => {
                       <img src="/chakra.png" alt="Sudarshan" className="w-full h-full object-contain opacity-85" />
                     </div>
                   ) : (
-                    <img src="/madhav.png" alt="Madhav" className="w-full h-full rounded-full object-cover border border-amber-500/25 shadow-[0_0_12px_rgba(251,191,36,0.18)]" />
+                    <img
+                      src="/madhav.png"
+                      alt="Madhav"
+                      className="w-full h-full rounded-full object-cover border border-amber-500/25 shadow-[0_0_12px_rgba(251,191,36,0.18)]"
+                    />
                   )}
                 </div>
               )}
@@ -361,13 +481,16 @@ const Chat = () => {
                           onClick={() => handleRetry(message.id)}
                           className="px-4 py-1.5 text-xs bg-amber-950/40 hover:bg-amber-900/60 text-amber-200/90 rounded-full border border-amber-500/20 transition-all duration-300 flex items-center gap-2"
                         >
-                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                          </svg>
                           Seek Again
                         </button>
                       </div>
                     )}
                   </div>
                 </div>
+
                 <div className={`text-[10px] text-gray-500 mt-2 px-2 tracking-wider ${message.role === 'user' ? 'text-right' : 'text-left'}`}>
                   {message.timestamp.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                 </div>
@@ -382,7 +505,10 @@ const Chat = () => {
             {['Guide my path', 'How to find inner peace?', 'Overcoming attachment', 'Meaning of Dharma'].map((prompt, idx) => (
               <button
                 key={idx}
-                onClick={() => setInputText(prompt)}
+                onClick={() => {
+                  setInputText(prompt);
+                  keepTextareaLastLineVisible();
+                }}
                 className="px-4 py-1.5 bg-white/5 hover:bg-white/10 rounded-full text-xs md:text-sm text-gray-300 hover:text-amber-200 whitespace-nowrap transition-all duration-300 border border-white/10 hover:border-amber-500/40 backdrop-blur-sm"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
@@ -395,15 +521,23 @@ const Chat = () => {
             <div className="absolute -inset-0.5 bg-gradient-to-r from-teal-500/15 via-amber-500/15 to-teal-500/15 rounded-2xl blur-sm opacity-25 group-focus-within:opacity-50 transition duration-700"></div>
             <div className="relative bg-[#0a0f25] border border-white/10 rounded-2xl flex items-end gap-3 p-2 md:p-3 shadow-2xl transition-all duration-300 focus-within:border-amber-500/30">
               <TextareaAutosize
+                ref={textareaRef}
                 value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
+                onChange={(e) => {
+                  setInputText(e.target.value);
+                  keepTextareaLastLineVisible();
+                }}
+                onHeightChange={keepTextareaLastLineVisible}
                 onKeyDown={handleKeyPress}
                 placeholder="Share your thoughts, Parth..."
                 minRows={2}
                 maxRows={5}
-                className="flex-1 bg-transparent outline-none resize-none text-gray-200 placeholder-gray-600 px-4 py-3 overflow-y-auto text-sm md:text-base"
-                style={{ fontFamily: "'Outfit', sans-serif" }}
+                className="chat-textarea flex-1 bg-transparent outline-none resize-none text-gray-200 placeholder-gray-600 px-4 py-3 overflow-y-auto text-sm md:text-base"
+                style={{
+                  fontFamily: "'Outfit', sans-serif",
+                }}
               />
+
               <button
                 onClick={handleSend}
                 disabled={!inputText.trim() || isTyping}
