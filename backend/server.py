@@ -20,7 +20,7 @@ load_dotenv()
 logger = logging.getLogger("madhav")
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="MADHAV API", version="4.1.0")
+app = FastAPI(title="MADHAV API", version="4.2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -49,6 +49,7 @@ class QueryResponse(BaseModel):
     context: str
     decision: str
     risk: Dict
+    language: str
 
 
 SYSTEM_INSTRUCTION = """
@@ -128,7 +129,8 @@ ROMAN_HINDI_WORDS = {
     "dharma", "adharma", "karma", "moksha", "bhakti", "shanti", "man", "mann", "maya", "dukh", "sukh",
     "bhagwan", "krishna", "sansar", "prashna", "sawal", "samjhao", "samjha", "batao", "batayo", "hai",
     "ho", "hona", "hota", "ka", "ki", "ke", "milegi", "milta", "milti", "chahiye", "matlab", "izzat",
-    "nakara", "mehnat", "haar", "ghar", "naukri", "aavedan",
+    "nakara", "mehnat", "haar", "ghar", "naukri", "aavedan", "tumhe", "apne", "andar", "bahar",
+    "sachcha", "prashna", "poochho", "jeevan", "sankat", "marg", "dukhi", "ashanti",
 }
 
 ENGLISH_HINT_WORDS = {
@@ -149,6 +151,16 @@ _embed_cache: Dict[str, List[float]] = {}
 
 def normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip())
+
+
+def get_recent_user_messages(history: List[Dict], limit: int = 3) -> List[str]:
+    msgs = []
+    for msg in history[-limit:]:
+        if msg.get("role") == "user":
+            content = normalize_text(str(msg.get("content", "")))
+            if content:
+                msgs.append(content)
+    return msgs
 
 
 def build_history(history: List[Dict], limit: int = 4) -> str:
@@ -184,6 +196,54 @@ def detect_language_mode(text: str) -> str:
     if roman_hindi_count >= 1 and english_count == 0 and len(tokens) <= 8:
         return "hinglish"
     return "en"
+
+
+def resolve_language_mode(query: str, history: List[Dict]) -> str:
+    current = detect_language_mode(query)
+    recent_users = get_recent_user_messages(history, limit=3)
+    if current != "en":
+        return current
+    if not recent_users:
+        return current
+    hist_modes = [detect_language_mode(x) for x in recent_users]
+    non_en = [m for m in hist_modes if m != "en"]
+    if len(non_en) >= 2 and non_en[-1] == non_en[-2]:
+        return non_en[-1]
+    if non_en and len(re.findall(r"[a-zA-Z]+", query.lower())) <= 6:
+        return non_en[-1]
+    return current
+
+
+def language_stats(text: str) -> Dict[str, int]:
+    raw = text.strip()
+    lower = raw.lower()
+    dev_count = len(re.findall(r"[\u0900-\u097F]", raw))
+    tokens = re.findall(r"[a-zA-Z]+", lower)
+    roman_hindi_count = sum(1 for t in tokens if t in ROMAN_HINDI_WORDS)
+    english_count = sum(1 for t in tokens if t in ENGLISH_HINT_WORDS)
+    return {
+        "dev_count": dev_count,
+        "token_count": len(tokens),
+        "roman_hindi_count": roman_hindi_count,
+        "english_count": english_count,
+    }
+
+
+def output_matches_language(text: str, expected: str) -> bool:
+    stats = language_stats(text)
+    if expected == "hi":
+        return stats["dev_count"] >= 8
+    if expected == "hinglish":
+        if stats["dev_count"] > 0:
+            return False
+        if stats["token_count"] == 0:
+            return True
+        return stats["roman_hindi_count"] >= 3 or (
+            stats["roman_hindi_count"] >= 2 and stats["english_count"] <= max(6, stats["token_count"] // 2)
+        )
+    if expected == "en":
+        return stats["dev_count"] == 0 and stats["roman_hindi_count"] <= 1
+    return True
 
 
 def looks_like_base64(s: str) -> bool:
@@ -313,11 +373,7 @@ async def retrieval_async(query: str, top_k: int = 5) -> str:
         results = await asyncio.to_thread(_chroma_query)
         docs = results["documents"][0] if results.get("documents") else []
         dists = results["distances"][0] if results.get("distances") else []
-
-        filtered_docs = [
-            doc for doc, dist in zip(docs, dists)
-            if dist is not None and dist < 1.2
-        ]
+        filtered_docs = [doc for doc, dist in zip(docs, dists) if dist is not None and dist < 1.2]
         return "\n\n".join(filtered_docs[:top_k])[: top_k * 1000]
     except Exception as e:
         logger.warning("retrieval failed: %s", e)
@@ -351,15 +407,33 @@ def safe_refusal(kind: str, lang_hint: str = "en") -> str:
 
 def build_language_instruction(lang_mode: str) -> str:
     if lang_mode == "hi":
-        return "Language rule:\n- उत्तर केवल स्वाभाविक हिंदी में दो।\n- देवनागरी लिपि का प्रयोग करो।\n- बिना आवश्यकता अंग्रेज़ी में मत जाओ।"
+        return (
+            "Language rule:\n"
+            "- Output language is locked to Hindi.\n"
+            "- उत्तर केवल स्वाभाविक हिंदी में दो।\n"
+            "- देवनागरी लिपि का प्रयोग करो।\n"
+            "- Roman Hindi ya English mein drift mat karo.\n"
+            "- Language tab tak mat badlo jab tak user apne latest message mein clearly language na badle."
+        )
     if lang_mode == "hinglish":
         return (
-            "Language rule:\n- Reply only in Hinglish.\n- Use Hindi thought flow in Roman script.\n"
-            "- Do not drift into full formal English.\n"
-            "- Good example: 'Parth, jeevan ka arth sirf jeena nahi, balki apne sachche swaroop ko pehchanna hai.'\n"
-            "- Bad example: 'Life is a philosophical journey of self-realization.'"
+            "Language rule:\n"
+            "- Output language is locked to Hinglish.\n"
+            "- Reply only in Hinglish using Roman script.\n"
+            "- Sentence flow Hindi ka ho, script Roman ho.\n"
+            "- Do not answer in pure English.\n"
+            "- Devanagari mat use karo.\n"
+            "- English words sirf naturally mix karo, lekin overall jawab Hinglish hi rahe.\n"
+            "- Language tab tak mat badlo jab tak user apne latest message mein clearly language na badle.\n"
+            "- Good example: Parth, tumhara dukh sachcha hai, par is samay tumhe apne mann ko tootne dena nahi hai.\n"
+            "- Bad example: Life is difficult and you should focus on self-growth."
         )
-    return "Language rule:\n- Reply in clear English.\n- Keep the tone spiritual and simple."
+    return (
+        "Language rule:\n"
+        "- Output language is locked to English.\n"
+        "- Reply in clear English.\n"
+        "- Do not drift into Hindi or Hinglish unless the latest user message clearly switches language."
+    )
 
 
 def build_user_prompt(query: str, context: str, history: List[Dict], lang_mode: str, risk: Dict) -> str:
@@ -434,6 +508,20 @@ async def generate_answer(user_prompt: str) -> str:
     return (resp.text or "").strip()
 
 
+async def generate_answer_with_language_lock(user_prompt: str, lang_mode: str) -> str:
+    answer = await generate_answer(user_prompt)
+    if answer and output_matches_language(answer, lang_mode):
+        return answer
+    retry_prompt = user_prompt + (
+        f"\n\nFINAL LANGUAGE ENFORCEMENT:\n"
+        f"- Your previous answer drifted from the required language.\n"
+        f"- Rewrite the answer fully in {lang_mode}.\n"
+        f"- Preserve meaning, keep it concise, and do not mention this correction."
+    )
+    retry_answer = await generate_answer(retry_prompt)
+    return retry_answer or answer
+
+
 async def open_gemini_stream(user_prompt: str):
     async with GEMINI_SEMAPHORE:
         return await gemini.aio.models.generate_content_stream(
@@ -455,15 +543,15 @@ async def open_gemini_stream(user_prompt: str):
         )
 
 
-async def plan_request(query: str, top_k: int) -> Tuple[str, str, Dict]:
-    lang = detect_language_mode(query)
+async def plan_request(query: str, history: List[Dict], top_k: int) -> Tuple[str, str, Dict, str]:
+    lang = resolve_language_mode(query, history)
     risk = score_risk(query)
 
     if risk["score"] >= 9 and not risk["spiritual_signal"]:
-        return safe_refusal("high_risk", lang), "blocked", risk
+        return safe_refusal("high_risk", lang), "blocked", risk, lang
 
     if risk["non_spiritual_score"] >= 6 and not risk["spiritual_signal"]:
-        return safe_refusal("blocked_offtopic", lang), "rejected_offtopic", risk
+        return safe_refusal("blocked_offtopic", lang), "rejected_offtopic", risk, lang
 
     context = ""
     if needs_retrieval(query):
@@ -473,26 +561,25 @@ async def plan_request(query: str, top_k: int) -> Tuple[str, str, Dict]:
             logger.warning("retrieval timed out")
             context = ""
 
-    return context, "proceed", risk
+    return context, "proceed", risk, lang
 
 
 @app.get("/")
 def health():
-    return {"status": "MADHAV is live", "version": "4.1.0"}
+    return {"status": "MADHAV is live", "version": "4.2.0"}
 
 
 @app.post("/query", response_model=QueryResponse)
 async def gen_msg(request: QueryRequest):
     try:
-        lang = detect_language_mode(request.query)
-        planned, decision, risk = await plan_request(request.query, request.top_k)
+        planned, decision, risk, lang = await plan_request(request.query, request.history, request.top_k)
 
         if decision != "proceed":
-            return QueryResponse(response=planned, context="", decision=decision, risk=risk)
+            return QueryResponse(response=planned, context="", decision=decision, risk=risk, language=lang)
 
         context = planned
         user_prompt = build_user_prompt(request.query, context, request.history, lang, risk)
-        answer = await generate_answer(user_prompt)
+        answer = await generate_answer_with_language_lock(user_prompt, lang)
 
         if not answer:
             answer = safe_refusal("redirected", lang)
@@ -508,6 +595,7 @@ async def gen_msg(request: QueryRequest):
             context=context[:500] + "..." if len(context) > 500 else context,
             decision=decision,
             risk=risk,
+            language=lang,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -522,17 +610,15 @@ async def stream_msg(request: QueryRequest, raw_request: Request):
     def mark(label: str):
         logger.info("phase=%s elapsed_ms=%.1f", label, (time.perf_counter() - t0) * 1000)
 
-    lang = detect_language_mode(request.query)
-    mark("lang_detected")
-
-    planned, decision, risk = await plan_request(request.query, request.top_k)
+    mark("request_received")
+    planned, decision, risk, lang = await plan_request(request.query, request.history, request.top_k)
     mark("plan_done")
 
     if decision != "proceed":
         text = planned
 
         async def blocked_stream():
-            yield f"data: {json.dumps({'type': 'meta', 'decision': decision, 'risk': risk}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'type': 'meta', 'decision': decision, 'risk': risk, 'language': lang}, ensure_ascii=False)}\n\n"
             yield f"data: {json.dumps({'type': 'chunk', 'text': text}, ensure_ascii=False)}\n\n"
             yield f"data: {json.dumps({'type': 'done'}, ensure_ascii=False)}\n\n"
 
@@ -549,7 +635,7 @@ async def stream_msg(request: QueryRequest, raw_request: Request):
     async def event_stream():
         acc = []
         try:
-            yield f"data: {json.dumps({'type': 'meta', 'decision': 'proceed', 'risk': risk}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'type': 'meta', 'decision': 'proceed', 'risk': risk, 'language': lang}, ensure_ascii=False)}\n\n"
             stream = await open_gemini_stream(user_prompt)
             mark("gemini_stream_opened")
             first = True
@@ -567,6 +653,9 @@ async def stream_msg(request: QueryRequest, raw_request: Request):
             final_text = "".join(acc).strip()
             if final_text and not is_output_safe(final_text):
                 yield f"data: {json.dumps({'type': 'replace', 'text': safe_refusal('blocked_injection', lang)}, ensure_ascii=False)}\n\n"
+            elif final_text and not output_matches_language(final_text, lang):
+                retry_text = await generate_answer_with_language_lock(user_prompt, lang)
+                yield f"data: {json.dumps({'type': 'replace', 'text': retry_text}, ensure_ascii=False)}\n\n"
             yield f"data: {json.dumps({'type': 'done'}, ensure_ascii=False)}\n\n"
         except Exception as e:
             logger.exception("stream failed: %s", e)
